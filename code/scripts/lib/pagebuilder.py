@@ -1152,7 +1152,12 @@ class PageBuilder:
             subtopic_path: Optional subtopic path within the topic.
         """
         rendered = render_experiment_content(file_data, self.gfm_renderer)
-        rendered, toc_html = build_toc(rendered)
+        if file_data["ext"] == "html":
+            toc_html = ""
+            assets = PageAssets()
+        else:
+            rendered, toc_html = build_toc(rendered)
+            assets = PageAssets.from_content(rendered)
         e_url = exp_file_url(topic["topic_slug"], subtopic_path, file_data["slug"])
         template = self.data_loader.load_template("experiment")
 
@@ -1172,7 +1177,6 @@ class PageBuilder:
             ),
             main_class="page-experiment",
         )
-        assets = PageAssets.from_content(rendered)
         html = apply_template(
             html,
             {

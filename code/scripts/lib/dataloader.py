@@ -29,7 +29,7 @@ _logger = logging.getLogger(__name__)
 
 NOTES_DIR = pathlib.Path("data/non-public/submodules/Grimoire/notes")
 EXPERIMENTS_DIR = pathlib.Path("data/non-public/submodules/Grimoire/experiments")
-_ALLOWED_EXTS = {".txt", ".py", ".c", ".md", ".ipynb"}
+_ALLOWED_EXTS = {".txt", ".py", ".c", ".md", ".ipynb", ".html"}
 
 
 def read_site_metadata(filepath: str | pathlib.Path) -> SiteMetadata:
@@ -293,8 +293,8 @@ class DataLoader:
         """Read all experiments from the Grimoire submodule.
 
         Walks the experiments directory and collects files with allowed
-        extensions (``.txt``, ``.py``, ``.c``, ``.md``, ``.ipynb``) grouped
-        by topic. Nested directories become subtopics. Hidden and cache
+        extensions (``.txt``, ``.py``, ``.c``, ``.md``, ``.ipynb``, ``.html``)
+        grouped by topic. Nested directories become subtopics. Hidden and cache
         directories are skipped.
 
         Returns:

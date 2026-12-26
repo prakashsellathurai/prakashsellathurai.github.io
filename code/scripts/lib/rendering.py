@@ -525,12 +525,40 @@ def render_code_as_notebook(file_data: FileData, markdown_renderer: MarkdownRend
     return f'<pre><code class="language-{file_data["ext"]}">{escaped}</code></pre>'
 
 
+def render_html(file_data: FileData, markdown_renderer: MarkdownRenderer) -> str:
+    """Render a standalone HTML experiment inside an isolated ``<iframe>``.
+
+    Uses ``srcdoc`` so the experiment's CSS and JavaScript do not clash with
+    the site chrome while remaining same-origin for clipboard and auto-height.
+
+    Args:
+        file_data: File dict with ``content`` (raw HTML) and ``title`` keys.
+        markdown_renderer: Unused; kept for call-signature compatibility.
+
+    Returns:
+        HTML string containing the embedded ``<iframe>`` element.
+    """
+    srcdoc = escape_html(file_data["content"])
+    title = escape_html(file_data.get("title", "Experiment"))
+    onload = (
+        "try{this.style.height="
+        "(this.contentDocument.documentElement.scrollHeight+2)+'px'}"
+        "catch(e){}"
+    )
+    return (
+        f'<iframe class="experiment-frame" title="{title}" '
+        f'srcdoc="{srcdoc}" allow="clipboard-write" '
+        f'onload="{onload}"></iframe>'
+    )
+
+
 _RENDER_STRATEGIES = {
     "md": render_markdown,
     "ipynb": render_notebook,
     "py": render_code_as_notebook,
     "c": render_code_as_notebook,
     "txt": render_code_as_notebook,
+    "html": render_html,
 }
 
 

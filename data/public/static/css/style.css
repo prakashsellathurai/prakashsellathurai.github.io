@@ -1402,6 +1402,16 @@ article.essay-item .tags a {
     text-align: center;
 }
 
+/* Embedded HTML experiments */
+.article-content .experiment-frame {
+    display: block;
+    width: 100%;
+    min-height: 640px;
+    border: 1px solid var(--color-border-light);
+    border-radius: 2px;
+    background: #fff;
+}
+
 /* Prev / next pager */
 .content-pager {
     display: flex;

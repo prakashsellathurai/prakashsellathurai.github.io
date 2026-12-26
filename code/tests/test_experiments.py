@@ -130,3 +130,35 @@ class TestNotebookCollapsible:
         )
         highlighted = page.locator(".notebook-cell code.hljs span.hljs-keyword")
         assert highlighted.count() >= 1
+
+
+class TestHtmlExperiment:
+    URL = "/experiments/information-theory/infinite-precision-rod.html"
+
+    def test_html_experiment_listed_in_topic_index(self, page):
+        page.goto("/experiments/information-theory/")
+        link = page.locator(f'.article-content a[href="{TestHtmlExperiment.URL}"]')
+        expect(link).to_be_visible()
+        expect(link).to_contain_text("HTML file")
+
+    def test_html_experiment_renders_in_isolated_iframe(self, page):
+        page.goto(TestHtmlExperiment.URL)
+        frame = page.locator("iframe.experiment-frame")
+        expect(frame).to_be_visible()
+        assert frame.get_attribute("srcdoc")
+
+    def test_html_experiment_script_runs_inside_iframe(self, page):
+        page.goto(TestHtmlExperiment.URL)
+        frame = page.frame_locator("iframe.experiment-frame")
+        expect(frame.locator("h1")).to_have_text("The Infinite-Precision Rod")
+        expect(frame.locator("#encoded")).to_contain_text("0.1")
+        frame.locator("#decode").click()
+        expect(frame.locator("#decoded")).to_have_text("Hello, Earth!")
+
+    def test_html_experiment_omits_parent_katex_and_highlight_assets(self, out_dir):
+        target = out_dir / "experiments" / "information-theory" / "infinite-precision-rod.html"
+        assert target.exists()
+        html = target.read_text(encoding="utf-8")
+        assert "katex.min.js" not in html
+        assert "mermaid.min.js" not in html
+        assert "highlight.min.js" not in html

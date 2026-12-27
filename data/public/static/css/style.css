@@ -105,12 +105,13 @@
 }
 
 html {
+    background-color: var(--color-bg-page);
     scroll-padding-top: 7em;
 }
 
 body {
     margin: 0;
-    background-color: var(--color-bg-page);
+    background-color: transparent;
     color: var(--color-text);
     font-family: var(--font-body);
     display: grid;
@@ -473,15 +474,14 @@ img {
 
 #content {
     grid-area: content;
-    background: var(--color-bg-surface);
+    background: transparent;
     border: 1px solid var(--color-border-light);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
     padding: 1.4em 2.4em 2.4em;
 }
 
 .page-note#content,
 .page-experiment#content {
-    background: var(--color-bg-surface);
+    background: transparent;
 }
 
 #firstHeading {
@@ -625,7 +625,21 @@ body.essay-page #bodyContent {
 }
 
 .gitbook-markdown-body{
-     background: var(--color-bg-surface);
+     background: transparent;
+}
+
+.floral-bg-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    pointer-events: none;
+}
+
+@media print {
+    .floral-bg-canvas {
+        display: none;
+    }
 }
 
 /* Sidenote footnotes (inline, Wikipedia-style) */

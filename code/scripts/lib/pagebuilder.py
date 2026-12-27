@@ -559,6 +559,8 @@ def render_footer(metadata: SiteMetadata) -> str:
 </footer>
 <script src="/static/js/search.js"></script>
 <script src="/static/js/theme.js"></script>
+<script defer src="/static/js/d3-delaunay.min.js"></script>
+<script defer src="/static/js/floral-bg.js"></script>
 """
 
 

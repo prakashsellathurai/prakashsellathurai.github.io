@@ -25,22 +25,56 @@
     [1, 0.72, 0.025, -8],
   ];
 
+  var WOOD_LIGHT_STOPS = [
+    [0, 0.24, 0.14, 8],
+    [0.25, 0.34, 0.17, 4],
+    [0.5, 0.45, 0.18, 0],
+    [0.75, 0.56, 0.15, -3],
+    [1, 0.68, 0.1, -6],
+  ];
+
+  var WOOD_DARK_STOPS = [
+    [0, 0.32, 0.12, 6],
+    [0.25, 0.42, 0.15, 3],
+    [0.5, 0.52, 0.16, 0],
+    [0.75, 0.62, 0.13, -3],
+    [1, 0.71, 0.08, -5],
+  ];
+
   var THEMES = {
     light: {
-      ink: "#3366cc",
-      accent: "#b5662e",
-      vein: "#ffffff",
-      veinAlpha: 0.75,
+      leafInk: "#2f6b3f",
+      woodInk: "#6b3f1e",
+      vein: "#f7faf4",
+      veinAlpha: 0.72,
       opacity: 0.42,
-      stops: LIGHT_STOPS,
+      leafStops: LIGHT_STOPS,
+      woodStops: WOOD_LIGHT_STOPS,
+      flower: {
+        throat: "#e09a1e",
+        midYellow: "#f6d04d",
+        cream: "#fff6e0",
+        tip: "#fffdf8",
+        edge: "#a89373",
+        center: "#c27616",
+      },
     },
     dark: {
-      ink: "#88a3e8",
-      accent: "#ca982e",
+      leafInk: "#6ca372",
+      woodInk: "#b07d4b",
       vein: "#101418",
       veinAlpha: 0.55,
       opacity: 0.28,
-      stops: DARK_STOPS,
+      leafStops: DARK_STOPS,
+      woodStops: WOOD_DARK_STOPS,
+      flower: {
+        throat: "#c98b24",
+        midYellow: "#e0be5a",
+        cream: "#e3decb",
+        tip: "#d7d3c4",
+        edge: "#8c8472",
+        center: "#a66c18",
+      },
     },
   };
 
@@ -125,12 +159,12 @@
         seed: 7,
         spacing: 54,
         heavyShare: 0.14,
-        flowerSize: 1,
-        flowerShape: "mixed",
-        vines: true,
+        leafScale: 1,
+        sticks: true,
         leaves: true,
-        buds: true,
-        tendrils: true,
+        frangipani: true,
+        sprouts: true,
+        twigs: true,
         padding: 8,
       },
       options
@@ -145,14 +179,14 @@
 
     function draw() {
       var palette = THEMES[currentTheme()];
-      var tone = makeTone(palette.ink, palette.stops);
-      var accent = palette.accent;
+      var tone = makeTone(palette.leafInk, palette.leafStops);
+      var wood = makeTone(palette.woodInk, palette.woodStops);
+      var flower = palette.flower;
       var veinColor = palette.vein;
       var veinAlpha = palette.veinAlpha;
       var spacing = o.spacing;
       var heavyShare = o.heavyShare;
-      var flowerSize = o.flowerSize;
-      var flowerShape = o.flowerShape;
+      var leafScale = o.leafScale;
       var padding = o.padding;
 
       canvas.style.width = "0";
@@ -333,10 +367,9 @@
         });
       }
 
-      // 4. Vines: walk cell edges, taking the gentlest turn.
-      var seen = new Set();
+      // 4. Continuous wooden trunks and branches: build a spanning forest per open region
+      //    so trunks flow unbroken from top to bottom without disconnected gaps.
       var used = new Set();
-      var vines = [];
       var edge = function (a, b) {
         return a < b ? a + "-" + b : b + "-" + a;
       };
@@ -344,74 +377,186 @@
         return Math.atan2(corners[b][1] - corners[a][1], corners[b][0] - corners[a][0]);
       };
 
-      corners.forEach(function (p, idx) {
-        if (hits([p])) seen.add(idx);
-      });
-      adj.forEach(function (set) {
-        set.forEach(function (v) {
-          if (hits([corners[v]])) set.delete(v);
-        });
+      var valid = corners.map(function (p) {
+        return !hits([p]);
       });
 
-      corners.forEach(function (_, start) {
-        if (seen.has(start)) return;
-        var branch;
-        adj[start].forEach(function (v) {
-          if (branch === undefined && seen.has(v) && !hits([corners[v], corners[start]])) {
-            branch = v;
-          }
-        });
-        var path = branch === undefined ? [start] : [branch, start];
-        if (branch !== undefined) used.add(edge(branch, start));
-        seen.add(start);
-        for (;;) {
-          var cur = path[path.length - 1];
-          var prev = path[path.length - 2];
-          var next = undefined;
-          var turn = 1.4;
+      var visited = new Array(corners.length).fill(false);
+      var parent = new Array(corners.length).fill(-1);
+      var children = corners.map(function () {
+        return [];
+      });
+      var mass = new Array(corners.length).fill(1);
+      var trunks = [];
+
+      // Sort valid corner indices top-to-bottom so roots begin near the top of open regions.
+      var starts = [];
+      for (var ci = 0; ci < corners.length; ci++) {
+        if (valid[ci]) starts.push(ci);
+      }
+      starts.sort(function (a, b) {
+        return corners[a][1] - corners[b][1] || corners[a][0] - corners[b][0];
+      });
+
+      starts.forEach(function (root) {
+        if (visited[root]) return;
+        var order = [];
+        var stack = [root];
+        visited[root] = true;
+
+        // Iterative DFS preferring straight continuation and gentle downward flow.
+        while (stack.length) {
+          var cur = stack.pop();
+          order.push(cur);
+          var prev = parent[cur];
+          var candidates = [];
           adj[cur].forEach(function (v) {
-            if (seen.has(v) || hits([corners[cur], corners[v]])) return;
-            var d = prev === undefined ? 0 : angle(cur, v) - angle(prev, cur);
-            var t = Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
-            if (t < turn) {
-              turn = t;
-              next = v;
+            if (!valid[v] || visited[v]) return;
+            if (hits([corners[cur], corners[v]])) return;
+            var score = 0;
+            if (prev !== -1) {
+              var d = angle(cur, v) - angle(prev, cur);
+              score = Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+            } else {
+              // At root, prefer going downward.
+              var down = angle(cur, v) - Math.PI / 2;
+              score = Math.abs(Math.atan2(Math.sin(down), Math.cos(down)));
+            }
+            // Slight bias toward flowing downward along page margins.
+            if (corners[v][1] < corners[cur][1]) score += 0.45;
+            candidates.push({ v: v, score: score });
+          });
+
+          // Sort descending so the lowest-score (straightest/downward) edge pops next.
+          candidates.sort(function (a, b) {
+            return b.score - a.score;
+          });
+          for (var ki = 0; ki < candidates.length; ki++) {
+            var next = candidates[ki].v;
+            if (visited[next]) continue;
+            visited[next] = true;
+            parent[next] = cur;
+            children[cur].push(next);
+            used.add(edge(cur, next));
+            stack.push(next);
+          }
+        }
+
+        if (order.length < 2) return;
+
+        // Compute descendant mass bottom-up for smooth pipe-model trunk tapering.
+        for (var oi = order.length - 1; oi >= 0; oi--) {
+          var node = order[oi];
+          var total = 1;
+          var ch = children[node];
+          for (var hi = 0; hi < ch.length; hi++) {
+            total += mass[ch[hi]];
+          }
+          mass[node] = total;
+        }
+
+        // Decompose tree into unbroken chains: each node continues down its heaviest child.
+        var chainStack = [{ start: root, attach: -1 }];
+        while (chainStack.length) {
+          var item = chainStack.pop();
+          var path = item.attach === -1 ? [] : [item.attach];
+          var curr = item.start;
+          while (curr !== -1) {
+            path.push(curr);
+            var chList = children[curr];
+            if (!chList.length) break;
+            var heavyChild = chList[0];
+            for (var cIdx = 1; cIdx < chList.length; cIdx++) {
+              if (mass[chList[cIdx]] > mass[heavyChild]) {
+                heavyChild = chList[cIdx];
+              }
+            }
+            for (var sIdx = 0; sIdx < chList.length; sIdx++) {
+              if (chList[sIdx] !== heavyChild) {
+                chainStack.push({ start: chList[sIdx], attach: curr });
+              }
+            }
+            curr = heavyChild;
+          }
+          if (path.length > 1) trunks.push(path);
+        }
+      });
+
+      var widthAt = function (nodeIdx) {
+        return Math.min(4.6, 1.05 + Math.pow(mass[nodeIdx], 0.34) * 0.58);
+      };
+
+      // Draw continuous brown wood trunks in two layered passes so joints have zero seams:
+      // Pass 1: darker outer bark; Pass 2: warmer inner bark highlight; Pass 3: fork knots.
+      if (o.sticks) {
+        ctx.lineJoin = "round";
+
+        var strokeChains = function (widthOffset, widthScale, offsetXY, toneFn, minW) {
+          trunks.forEach(function (path) {
+            var P = path.map(function (idx) {
+              return corners[idx];
+            });
+            for (var j = 0; j < P.length - 1; j++) {
+              var a = P[j - 1] || P[j];
+              var b = P[j];
+              var c = P[j + 1];
+              var d = P[j + 2] || c;
+              var c1x = b[0] + (c[0] - a[0]) / 6;
+              var c1y = b[1] + (c[1] - a[1]) / 6;
+              var c2x = c[0] - (d[0] - b[0]) / 6;
+              var c2y = c[1] - (d[1] - b[1]) / 6;
+              var wAvg = (widthAt(path[j]) + widthAt(path[j + 1])) * 0.5;
+              var t = Math.min(1, wAvg / 4.6);
+
+              ctx.strokeStyle = toneFn(t);
+              ctx.lineWidth = Math.max(minW, wAvg * widthScale + widthOffset);
+              ctx.beginPath();
+              ctx.moveTo(b[0] + offsetXY, b[1] + offsetXY);
+              ctx.bezierCurveTo(
+                c1x + offsetXY,
+                c1y + offsetXY,
+                c2x + offsetXY,
+                c2y + offsetXY,
+                c[0] + offsetXY,
+                c[1] + offsetXY
+              );
+              ctx.stroke();
             }
           });
-          if (next === undefined) break;
-          used.add(edge(cur, next));
-          seen.add(next);
-          path.push(next);
-        }
-        if (path.length > 1) vines.push(path);
-      });
+        };
 
-      // Draw vines as Catmull-Rom splines.
-      ctx.strokeStyle = tone(0.18);
-      ctx.lineWidth = 1.6;
-      if (o.vines) {
-        vines.forEach(function (path) {
-          var P = path.map(function (idx) {
-            return corners[idx];
-          });
-          ctx.beginPath();
-          ctx.moveTo(P[0][0], P[0][1]);
-          for (var j = 0; j < P.length - 1; j++) {
-            var a = P[j - 1] || P[j];
-            var b = P[j];
-            var c = P[j + 1];
-            var d = P[j + 2] || c;
-            ctx.bezierCurveTo(
-              b[0] + (c[0] - a[0]) / 6,
-              b[1] + (c[1] - a[1]) / 6,
-              c[0] - (d[0] - b[0]) / 6,
-              c[1] - (d[1] - b[1]) / 6,
-              c[0],
-              c[1]
-            );
+        // Pass 1: outer dark bark silhouette for all trunks and branches.
+        strokeChains(
+          0.7,
+          1.0,
+          0,
+          function (t) {
+            return wood(0.32 - t * 0.14);
+          },
+          1.2
+        );
+
+        // Pass 2: inner warm bark highlight layered cleanly over every joint.
+        strokeChains(
+          0,
+          0.44,
+          -0.35,
+          function (t) {
+            return wood(0.56 - t * 0.12);
+          },
+          0.45
+        );
+
+        // Pass 3: subtle wood knots where major branches join a trunk.
+        for (var ni = 0; ni < corners.length; ni++) {
+          if (children[ni].length >= 2 && mass[ni] >= 6 && rand() < 0.55) {
+            var kw = Math.min(2.2, widthAt(ni) * 0.38);
+            ctx.fillStyle = wood(0.14);
+            ctx.beginPath();
+            ctx.arc(corners[ni][0], corners[ni][1], kw, 0, Math.PI * 2);
+            ctx.fill();
           }
-          ctx.stroke();
-        });
+        }
       }
 
       // 5. Painted ornaments, one per cell.
@@ -528,16 +673,80 @@
         ctx.restore();
       };
 
-      var tendril = function (x, y, r, th) {
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        for (var tk = 0; tk <= 30; tk++) {
-          var a = th + tk * 0.33;
-          var q = r * (1 - tk / 34);
-          ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
+      var twig = function (x, y, len, th) {
+        var mx = x + Math.cos(th + 0.18) * (len * 0.55);
+        var my = y + Math.sin(th + 0.18) * (len * 0.55);
+        var ex = x + Math.cos(th) * len;
+        var ey = y + Math.sin(th) * len;
+        line([x, y, mx, my, ex, ey], wood(0.24), 1.3);
+        var fx = ex + Math.cos(th - 0.55) * (len * 0.45);
+        var fy = ey + Math.sin(th - 0.55) * (len * 0.45);
+        line([ex, ey, (ex + fx) / 2, (ey + fy) / 2, fx, fy], wood(0.36), 0.9);
+      };
+
+      // Classic 5-petaled frangipani (plumeria) with pinwheel overlap and golden throat.
+      var drawFrangipani = function (fx, fy, radius, rot) {
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.rotate(rot);
+
+        var petals = 5;
+        var step = (Math.PI * 2) / petals;
+
+        // Asymmetric obovate petal curving softly clockwise into the next petal.
+        var makePetal = function (r) {
+          var p = new Path2D();
+          p.moveTo(0, 0);
+          p.bezierCurveTo(r * 0.2, -r * 0.34, r * 0.68, -r * 0.5, r * 0.92, -r * 0.22);
+          p.bezierCurveTo(r * 1.06, -r * 0.02, r * 0.98, r * 0.28, r * 0.7, r * 0.3);
+          p.bezierCurveTo(r * 0.42, r * 0.32, r * 0.18, r * 0.18, 0, 0);
+          return p;
+        };
+
+        var pPath = makePetal(radius);
+        for (var pk = 0; pk < petals; pk++) {
+          ctx.save();
+          ctx.rotate(pk * step);
+
+          var grad = ctx.createRadialGradient(
+            radius * 0.08,
+            0,
+            radius * 0.02,
+            radius * 0.32,
+            0,
+            radius * 0.95
+          );
+          grad.addColorStop(0, flower.throat);
+          grad.addColorStop(0.28, flower.midYellow);
+          grad.addColorStop(0.58, flower.cream);
+          grad.addColorStop(1, flower.tip);
+
+          ctx.fillStyle = grad;
+          ctx.globalAlpha = 0.96;
+          ctx.fill(pPath);
+
+          // Soft warm outline so white petals stay crisp on light backgrounds.
+          ctx.strokeStyle = flower.edge;
+          ctx.globalAlpha = 0.65;
+          ctx.lineWidth = 0.9;
+          ctx.stroke(pPath);
+
+          // Delicate curl-crease shadow line near the overlapping margin.
+          ctx.strokeStyle = flower.throat;
+          ctx.globalAlpha = 0.3;
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(radius * 0.06, radius * 0.02);
+          ctx.quadraticCurveTo(radius * 0.36, -radius * 0.1, radius * 0.62, -radius * 0.16);
+          ctx.stroke();
+
+          ctx.restore();
         }
-        ctx.stroke();
+
+        // Deep warm throat eye.
+        ctx.globalAlpha = 0.85;
+        dot(0, 0, Math.max(1.5, radius * 0.09), flower.center);
+        ctx.restore();
       };
 
       var ray = function (c, poly, th) {
@@ -588,60 +797,89 @@
         });
 
         if (sites[idx].heavy) {
-          if (base && o.vines) {
+          if (base && o.sticks) {
             var ctrl = toward(base, center, 0.5);
-            line([base[0], base[1], ctrl[0], ctrl[1], center[0], center[1]], tone(0.18), 1.6);
-          }
-          var star =
-            flowerShape === "star" || (flowerShape === "mixed" && rand() < 0.35);
-          var petals = star ? 6 : 5 + Math.floor(rand() * 2);
-          var turn = rand() * Math.PI * 2;
-          for (var layer = 0; layer < 2; layer++) {
-            for (var pk = 0; pk < petals; pk++) {
-              var th = turn + ((pk + layer / 2) / petals) * Math.PI * 2;
-              var len = ray(center, poly, th) * (layer ? 0.55 : 0.92) * flowerSize;
-              var half = len * (star ? 0.28 : Math.min(0.55, 2.6 / petals));
-              blade(center, th, len, half, layer ? 0.4 : 0.62, star ? "point" : "broad");
-            }
-          }
-          dot(center[0], center[1], 4.5, tone(0.12));
-          for (var sk = 0; sk < 7; sk++) {
-            dot(
-              center[0] + Math.cos(sk * 0.9) * 7,
-              center[1] + Math.sin(sk * 0.9) * 7,
-              1.2,
-              accent
+            line([base[0], base[1], ctrl[0], ctrl[1], center[0], center[1]], wood(0.22), 2.1);
+            line(
+              [base[0] - 0.3, base[1] - 0.3, ctrl[0] - 0.3, ctrl[1] - 0.3, center[0] - 0.3, center[1] - 0.3],
+              wood(0.48),
+              0.7
             );
           }
-        } else if (o.leaves && base && rand() < 0.85) {
-          var lth = Math.atan2(tip[1] - base[1], tip[0] - base[0]);
-          var llen = far * 0.88;
-          var lobed = rand() < 0.5;
-          blade(
-            base,
-            lth,
-            llen,
-            llen * (lobed ? 0.3 : 0.42),
-            0.35 + rand() * 0.3,
-            lobed ? "lobed" : "point"
-          );
-          if (o.tendrils && rand() < 0.2) {
-            var tp = toward(base, tip, 0.3);
-            tendril(tp[0], tp[1], 9, lth + 1.5);
-          }
-        } else if (o.buds) {
-          for (var f = 0; f < 3; f++) {
-            var bp = toward(center, poly[Math.floor(rand() * poly.length)], 0.45);
-            for (var fk = 0; fk < 5; fk++) {
-              dot(
-                bp[0] + Math.cos(fk * 1.2566) * 3.4,
-                bp[1] + Math.sin(fk * 1.2566) * 3.4,
-                2.7,
-                tone(0.6)
-              );
+          var turn = rand() * Math.PI * 2;
+          if (o.frangipani && rand() < 0.65) {
+            // Backing green leaves peeking behind the frangipani bloom.
+            var backLeaves = 2 + Math.floor(rand() * 2);
+            for (var bk2 = 0; bk2 < backLeaves; bk2++) {
+              var bth = turn + (bk2 / backLeaves) * Math.PI * 2 + (rand() - 0.5) * 0.35;
+              var blen = ray(center, poly, bth) * (0.82 + rand() * 0.14) * leafScale;
+              blade(center, bth, blen, blen * 0.34, 0.28 + rand() * 0.24, "point");
             }
-            dot(bp[0], bp[1], 1.6, accent);
+            // Main frangipani flower centered in the cell.
+            var minRay = spacing;
+            for (var rk = 0; rk < 5; rk++) {
+              var rr = ray(center, poly, turn + (rk / 5) * Math.PI * 2);
+              if (rr < minRay) minRay = rr;
+            }
+            var fRad = Math.max(12, Math.min(28, minRay * 0.72)) * leafScale;
+            drawFrangipani(center[0], center[1], fRad, turn);
+          } else {
+            // Leafy sprig cluster on a short brown wooden stem.
+            var leafCount = 4 + Math.floor(rand() * 2);
+            for (var lk = 0; lk < leafCount; lk++) {
+              var th = turn + (lk / leafCount) * Math.PI * 2 + (rand() - 0.5) * 0.25;
+              var len = ray(center, poly, th) * (0.76 + rand() * 0.16) * leafScale;
+              var kind = rand() < 0.35 ? "broad" : rand() < 0.65 ? "lobed" : "point";
+              var half = len * (kind === "lobed" ? 0.32 : kind === "broad" ? 0.40 : 0.34);
+              blade(center, th, len, half, 0.28 + rand() * 0.32, kind);
+            }
+            // Small wooden node at the center of the sprig.
+            dot(center[0], center[1], 2.2, wood(0.18));
           }
+        } else if (o.leaves && base && rand() < 0.88) {
+          var lth = Math.atan2(tip[1] - base[1], tip[0] - base[0]);
+          var llen = far * 0.88 * leafScale;
+          var petioleEnd = toward(base, tip, 0.14);
+          if (o.sticks) {
+            line(
+              [base[0], base[1], (base[0] + petioleEnd[0]) / 2, (base[1] + petioleEnd[1]) / 2, petioleEnd[0], petioleEnd[1]],
+              wood(0.24),
+              1.35
+            );
+          }
+          var rKind = rand();
+          var lKind = rKind < 0.45 ? "lobed" : rKind < 0.82 ? "point" : "broad";
+          var lHalf = llen * (lKind === "lobed" ? 0.3 : lKind === "broad" ? 0.46 : 0.4);
+          blade(
+            petioleEnd,
+            lth,
+            llen * 0.88,
+            lHalf,
+            0.3 + rand() * 0.32,
+            lKind
+          );
+          if (o.twigs && rand() < 0.24) {
+            var tp = toward(base, tip, 0.24);
+            twig(tp[0], tp[1], 11 + rand() * 6, lth + (rand() < 0.5 ? 1.1 : -1.1));
+          }
+        } else if (o.sprouts) {
+          // Small pair of green leaflets on a short brown twig.
+          var sth = rand() * Math.PI * 2;
+          var sStart = [
+            center[0] - Math.cos(sth) * 7,
+            center[1] - Math.sin(sth) * 7,
+          ];
+          if (o.sticks) {
+            line(
+              [sStart[0], sStart[1], (sStart[0] + center[0]) / 2, (sStart[1] + center[1]) / 2, center[0], center[1]],
+              wood(0.26),
+              1.2
+            );
+          }
+          var sLen = Math.min(18, spacing * 0.34) * leafScale;
+          blade(center, sth - 0.65, sLen, sLen * 0.38, 0.38 + rand() * 0.22, "point");
+          blade(center, sth + 0.65, sLen * 0.88, sLen * 0.34, 0.46 + rand() * 0.2, "point");
+          dot(center[0], center[1], 1.2, wood(0.2));
         }
       });
     }

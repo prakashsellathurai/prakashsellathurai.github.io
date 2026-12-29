@@ -153,7 +153,9 @@
     };
   }
 
-  function floralBackground(options) {
+  var REGION_SELECTOR = "header, footer";
+
+  function floralBackground(container, options) {
     var o = Object.assign(
       {
         seed: 7,
@@ -173,9 +175,9 @@
     var canvas = document.createElement("canvas");
     canvas.className = "floral-bg-canvas";
     canvas.setAttribute("aria-hidden", "true");
-    document.body.prepend(canvas);
+    container.prepend(canvas);
     var ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) return null;
 
     function draw() {
       var palette = THEMES[currentTheme()];
@@ -192,25 +194,28 @@
       canvas.style.width = "0";
       canvas.style.height = "0";
 
-      var W = document.documentElement.clientWidth;
+      var W = container.clientWidth;
       var H = Math.min(
         8000,
-        Math.max(window.innerHeight, document.documentElement.scrollHeight)
+        Math.max(container.clientHeight, container.scrollHeight)
       );
       if (W <= 0 || H <= 0) return;
 
       var dpr = Math.min(2, window.devicePixelRatio || 1);
+      var cRect = container.getBoundingClientRect();
+      var originX = cRect.left + container.clientLeft - container.scrollLeft;
+      var originY = cRect.top + container.clientTop - container.scrollTop;
 
       // Build spatially indexed exclusion boxes for ragged text lines and cards.
       var BAND = 128;
       var bands = [];
       var addBox = function (r) {
         if (!r.width || !r.height) return;
-        var x0 = r.left + window.scrollX - padding;
-        var y0 = r.top + window.scrollY - padding;
-        var x1 = r.right + window.scrollX + padding;
-        var y1 = r.bottom + window.scrollY + padding;
-        if (y1 < 0 || y0 > H) return;
+        var x0 = r.left - originX - padding;
+        var y0 = r.top - originY - padding;
+        var x1 = r.right - originX + padding;
+        var y1 = r.bottom - originY + padding;
+        if (x1 < 0 || x0 > W || y1 < 0 || y0 > H) return;
         var box = [x0, y0, x1, y1];
         var b0 = Math.max(0, Math.floor(y0 / BAND));
         var b1 = Math.floor(Math.min(H, y1) / BAND);
@@ -220,7 +225,7 @@
         }
       };
 
-      var avoided = document.querySelectorAll(AVOID_SELECTOR);
+      var avoided = container.querySelectorAll(AVOID_SELECTOR);
       for (var ei = 0; ei < avoided.length; ei++) {
         var el = avoided[ei];
         if (el.matches(WHOLE_BOX_SELECTOR)) {
@@ -901,21 +906,37 @@
 
     scheduleInitial();
 
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(later);
-    }
-
     if (typeof ResizeObserver === "function") {
       new ResizeObserver(function () {
-        var next = document.body.offsetWidth + "x" + document.body.offsetHeight;
+        var next = container.clientWidth + "x" + container.scrollHeight;
         if (lastSize && next !== lastSize) later();
         lastSize = next;
-      }).observe(document.body);
+      }).observe(container);
+    }
+
+    return { draw: draw, later: later };
+  }
+
+  function initFloralRegions() {
+    var regions = document.querySelectorAll(REGION_SELECTOR);
+    if (!regions.length) return;
+
+    var instances = [];
+    for (var i = 0; i < regions.length; i++) {
+      var inst = floralBackground(regions[i], { seed: 7 + i * 101 });
+      if (inst) instances.push(inst);
+    }
+    if (!instances.length) return;
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () {
+        for (var j = 0; j < instances.length; j++) instances[j].later();
+      });
     }
 
     if (typeof MutationObserver === "function") {
       new MutationObserver(function () {
-        draw();
+        for (var k = 0; k < instances.length; k++) instances[k].draw();
       }).observe(document.documentElement, {
         attributes: true,
         attributeFilter: ["data-theme"],
@@ -924,10 +945,8 @@
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () {
-      floralBackground();
-    });
+    document.addEventListener("DOMContentLoaded", initFloralRegions);
   } else {
-    floralBackground();
+    initFloralRegions();
   }
 })();

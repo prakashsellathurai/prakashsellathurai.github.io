@@ -158,6 +158,8 @@ img {
 #site-header {
     grid-area: head;
     position: relative;
+    z-index: 20;
+    isolation: isolate;
     height: 5.6em;
     display: flex;
     flex-direction: column;
@@ -1550,6 +1552,8 @@ article.essay-item .tags a {
 
 #footer {
     grid-area: footer;
+    position: relative;
+    isolation: isolate;
     padding: 1.2em 2em 2.5em;
     display: grid;
     grid-template-columns: 1fr 2fr 1fr;

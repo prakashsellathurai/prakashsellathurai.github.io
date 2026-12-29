@@ -105,12 +105,13 @@
 }
 
 html {
+    background-color: var(--color-bg-page);
     scroll-padding-top: 7em;
 }
 
 body {
     margin: 0;
-    background-color: var(--color-bg-page);
+    background-color: transparent;
     color: var(--color-text);
     font-family: var(--font-body);
     display: grid;
@@ -123,6 +124,7 @@ body {
     min-height: 100vh;
     opacity: 1;
     position: relative;
+    isolation: isolate;
 }
 
 a {
@@ -157,6 +159,8 @@ img {
 #site-header {
     grid-area: head;
     position: relative;
+    z-index: 20;
+    isolation: isolate;
     height: 5.6em;
     display: flex;
     flex-direction: column;
@@ -302,6 +306,8 @@ img {
 
 #site-sidebar {
     grid-area: panel;
+    position: relative;
+    isolation: isolate;
     padding: 0.6em 0.9em 1.5em;
     overflow-y: auto;
     background-color: transparent;
@@ -473,15 +479,14 @@ img {
 
 #content {
     grid-area: content;
-    background: var(--color-bg-surface);
+    background: transparent;
     border: 1px solid var(--color-border-light);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
     padding: 1.4em 2.4em 2.4em;
 }
 
 .page-note#content,
 .page-experiment#content {
-    background: var(--color-bg-surface);
+    background: transparent;
 }
 
 #firstHeading {
@@ -625,7 +630,21 @@ body.essay-page #bodyContent {
 }
 
 .gitbook-markdown-body{
-     background: var(--color-bg-surface);
+     background: transparent;
+}
+
+.floral-bg-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    pointer-events: none;
+}
+
+@media print {
+    .floral-bg-canvas {
+        display: none;
+    }
 }
 
 /* Sidenote footnotes (inline, Wikipedia-style) */
@@ -835,6 +854,7 @@ article.essay-item .tags a {
     font-size: clamp(1.3em, 3vw, 1.7em);
     font-weight: normal;
     letter-spacing: -0.01em;
+    color: var(--color-logo-accent);
 }
 
 #home-welcome p {
@@ -1536,6 +1556,8 @@ article.essay-item .tags a {
 
 #footer {
     grid-area: footer;
+    position: relative;
+    isolation: isolate;
     padding: 1.2em 2em 2.5em;
     display: grid;
     grid-template-columns: 1fr 2fr 1fr;

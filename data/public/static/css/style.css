@@ -305,6 +305,8 @@ img {
 
 #site-sidebar {
     grid-area: panel;
+    position: relative;
+    isolation: isolate;
     padding: 0.6em 0.9em 1.5em;
     overflow-y: auto;
     background-color: transparent;

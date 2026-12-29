@@ -153,7 +153,9 @@
     };
   }
 
-  var REGION_SELECTOR = "header, footer";
+  var REGION_SELECTOR = " footer, aside";
+  var MAX_CANVAS_DIM = 16000;
+  var MAX_CANVAS_AREA = 16000000;
 
   function floralBackground(container, options) {
     var o = Object.assign(
@@ -168,6 +170,7 @@
         sprouts: true,
         twigs: true,
         padding: 8,
+        fillGaps: false,
       },
       options
     );
@@ -195,13 +198,16 @@
       canvas.style.height = "0";
 
       var W = container.clientWidth;
-      var H = Math.min(
-        8000,
-        Math.max(container.clientHeight, container.scrollHeight)
-      );
+      var H = Math.max(container.clientHeight, container.scrollHeight);
       if (W <= 0 || H <= 0) return;
 
-      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      var dpr = Math.min(
+        2,
+        window.devicePixelRatio || 1,
+        MAX_CANVAS_DIM / W,
+        MAX_CANVAS_DIM / H,
+        Math.sqrt(MAX_CANVAS_AREA / (W * H))
+      );
       var cRect = container.getBoundingClientRect();
       var originX = cRect.left + container.clientLeft - container.scrollLeft;
       var originY = cRect.top + container.clientTop - container.scrollTop;
@@ -776,7 +782,6 @@
         var poly = cell.map(function (v) {
           return corners[v];
         });
-        if (hits(poly)) return;
         var cx = 0;
         var cy = 0;
         for (var j = 0; j < poly.length; j++) {
@@ -784,6 +789,43 @@
           cy += poly[j][1];
         }
         var center = [cx / poly.length, cy / poly.length];
+        if (hits(poly)) {
+          if (o.fillGaps && !hits([center]) && (o.leaves || o.sprouts)) {
+            var gStart = rand() * Math.PI * 2;
+            var gLen = Math.min(24, spacing * 0.58) * leafScale;
+            var drawn = 0;
+            for (var gi = 0; gi < 6 && drawn < 2; gi++) {
+              var gth = gStart + (gi / 6) * Math.PI * 2;
+              var gx = center[0] + Math.cos(gth) * gLen;
+              var gy = center[1] + Math.sin(gth) * gLen;
+              var gmx = center[0] + Math.cos(gth) * gLen * 0.5;
+              var gmy = center[1] + Math.sin(gth) * gLen * 0.5;
+              var gHalf = gLen * 0.34;
+              var gpx = -Math.sin(gth) * gHalf;
+              var gpy = Math.cos(gth) * gHalf;
+              if (
+                !hits([
+                  center,
+                  [gx, gy],
+                  [gmx + gpx, gmy + gpy],
+                  [gmx - gpx, gmy - gpy],
+                ])
+              ) {
+                blade(
+                  center,
+                  gth,
+                  gLen,
+                  gHalf,
+                  0.32 + rand() * 0.28,
+                  drawn === 0 ? "point" : "broad"
+                );
+                drawn++;
+              }
+            }
+            if (drawn > 0) dot(center[0], center[1], 1.2, wood(0.2));
+          }
+          return;
+        }
         var base;
         var tip;
         var far = 0;
@@ -914,6 +956,8 @@
       }).observe(container);
     }
 
+    container.addEventListener("toggle", later, true);
+
     return { draw: draw, later: later };
   }
 
@@ -923,7 +967,13 @@
 
     var instances = [];
     for (var i = 0; i < regions.length; i++) {
-      var inst = floralBackground(regions[i], { seed: 7 + i * 101 });
+      var isAside = regions[i].tagName === "ASIDE";
+      var inst = floralBackground(
+        regions[i],
+        isAside
+          ? { seed: 7 + i * 101, spacing: 42, padding: 5, fillGaps: true }
+          : { seed: 7 + i * 101 }
+      );
       if (inst) instances.push(inst);
     }
     if (!instances.length) return;

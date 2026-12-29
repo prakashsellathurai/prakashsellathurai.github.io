@@ -854,6 +854,7 @@ article.essay-item .tags a {
     font-size: clamp(1.3em, 3vw, 1.7em);
     font-weight: normal;
     letter-spacing: -0.01em;
+    color: var(--color-logo-accent);
 }
 
 #home-welcome p {

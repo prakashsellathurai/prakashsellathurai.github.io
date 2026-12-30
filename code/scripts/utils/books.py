@@ -10,7 +10,7 @@ import urllib.request
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-SHELVES = ["currently-reading", "read", "curated"]
+SHELVES = ["currently-reading", "read", "curated", "to-read"]
 BOOKS_PATH = Path("./data/non-public/books.json")
 
 # LibraryThing public JSON API — no authentication required.
@@ -23,6 +23,7 @@ _LT_API_URL = (
 # LT collection IDs and tags for this account.
 _LT_COLLECTION_CURRENTLY_READING = "7"
 _LT_COLLECTION_READ = "1096112"
+_LT_COLLECTION_TO_READ = "3"
 _LT_TAG_CURATED = "curated"
 
 # Regex to extract the JSON payload from the JS wrapper LT returns.
@@ -125,6 +126,7 @@ def _map_lt_to_shelves(
     - currently-reading: collection 7
     - curated: tag 'curated'
     - read: collection 1096112
+    - to-read: collection 3
 
     Args:
         lt_books: Mapping of book_id to LT book record.
@@ -144,6 +146,8 @@ def _map_lt_to_shelves(
             shelves["curated"].append(entry)
         if _LT_COLLECTION_READ in collections:
             shelves["read"].append(entry)
+        if _LT_COLLECTION_TO_READ in collections:
+            shelves["to-read"].append(entry)
     return shelves
 
 

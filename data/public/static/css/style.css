@@ -41,6 +41,7 @@
     --color-dot-curated: #6a60b0;
     --color-dot-current: #099979;
     --color-dot-read: #886425;
+    --color-dot-to-read: #3366cc;
     --color-rating: #ca982e;
     --color-compartment-bg: linear-gradient(180deg, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.01) 30%);
     --font-heading: "Lora", "Linux Libertine", Georgia, "Times New Roman", serif;
@@ -77,6 +78,7 @@
     --color-dot-curated: #a799cd;
     --color-dot-current: #2cb491;
     --color-dot-read: #ca982e;
+    --color-dot-to-read: #88a3e8;
     --color-rating: #ca982e;
     --color-compartment-bg: linear-gradient(180deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.08) 30%);
     color-scheme: dark;
@@ -1047,6 +1049,38 @@ article.essay-item .tags a {
 
    .tag-read .tag-dot {
        background: var(--color-dot-read);
+   }
+
+   .tag-to-read .tag-dot {
+       background: var(--color-dot-to-read);
+   }
+
+   .shelf-accordion > summary {
+       cursor: pointer;
+       list-style: none;
+       user-select: none;
+   }
+
+   .shelf-accordion > summary::-webkit-details-marker {
+       display: none;
+   }
+
+   .shelf-accordion > summary::after {
+       content: "+";
+       margin-left: 8px;
+       font-size: 13px;
+       line-height: 1;
+       color: var(--color-text-muted);
+   }
+
+   .shelf-accordion[open] > summary::after {
+       content: "−";
+   }
+
+   .shelf-loading {
+       margin: 0 0 18px;
+       font-size: 13px;
+       color: var(--color-text-muted);
    }
 
    .shelf-label .n {

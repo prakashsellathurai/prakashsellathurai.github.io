@@ -248,7 +248,28 @@ def _build_book_card(book: Book, category: dict, resolve_image) -> str:
     </a>'''
 
 
-def _build_unified_bookcase(groups: list[dict]) -> str:
+def _build_to_read_books_js(books: list[Book], resolve_image) -> str:
+    """Serialize to-read book metadata as a lazy-loaded JS script."""
+    payload = [
+        {
+            "t": b.get("title", ""),
+            "a": b.get("author", ""),
+            "l": b.get("link", "#"),
+            "i": resolve_image(b),
+            "r": _render_stars(b.get("rating")),
+        }
+        for b in books
+    ]
+    return "window.__TO_READ_BOOKS__ = " + json.dumps(
+        payload, ensure_ascii=False, separators=(",", ":")
+    ) + ";\n"
+
+
+def _build_unified_bookcase(
+    groups: list[dict],
+    to_read_count: int = 0,
+    to_read_src: str = "/static/to-read-books.js",
+) -> str:
     """Build the full bookshelf HTML from grouped book lists."""
     shelves_el = []
     for group in groups:
@@ -265,6 +286,21 @@ def _build_unified_bookcase(groups: list[dict]) -> str:
         <div class="shelf-boards">{books_html}</div>
       </div>
     </section>'''
+        )
+    if to_read_count > 0:
+        plural = "s" if to_read_count != 1 else ""
+        shelves_el.append(
+            f'''
+    <details class="shelf-section shelf-accordion" data-books-src="{escape_html(to_read_src)}">
+      <summary class="shelf-label tag-to-read">
+        <span class="tag-dot"></span>To Read<span class="n">{to_read_count} book{plural}</span>
+      </summary>
+      <div class="compartment">
+        <div class="shelf-boards">
+          <p class="shelf-loading">Click to load books...</p>
+        </div>
+      </div>
+    </details>'''
         )
     return f'''
     <div class="bookcase">
@@ -1316,6 +1352,13 @@ class PageBuilder:
             for b in books.get("read", [])
             if b["title"] + "||" + b.get("author", "") not in dedup_keys
         ]
+        for b in read_books:
+            dedup_keys.add(b["title"] + "||" + b.get("author", ""))
+        to_read_books = [
+            b
+            for b in books.get("to-read", [])
+            if b["title"] + "||" + b.get("author", "") not in dedup_keys
+        ]
 
         groups_data = [
             {**category_configs[0], "books": curated},
@@ -1323,6 +1366,14 @@ class PageBuilder:
             {**category_configs[2], "books": read_books},
         ]
         groups = [g for g in groups_data if g["books"]]
+
+        if to_read_books:
+            static_dir = OUT_DIR / "static"
+            static_dir.mkdir(parents=True, exist_ok=True)
+            (static_dir / "to-read-books.js").write_text(
+                _build_to_read_books_js(to_read_books, _resolve_book_image),
+                encoding="utf-8",
+            )
 
         site_url = metadata["siteUrl"].rstrip("/")
         all_books = curated + currently_reading + read_books
@@ -1350,7 +1401,9 @@ class PageBuilder:
         html = apply_template(
             html,
             {
-                "bookshelfSection": _build_unified_bookcase(groups),
+                "bookshelfSection": _build_unified_bookcase(
+                    groups, to_read_count=len(to_read_books)
+                ),
             },
         )
 

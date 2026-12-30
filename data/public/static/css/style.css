@@ -1606,10 +1606,15 @@ article.essay-item .tags a {
 }
 
 #footer li {
-    margin: 0.25em 0;
+    margin: 0;
 }
 
 #footer a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
     color: var(--color-link);
 }
 
@@ -1721,6 +1726,10 @@ article.essay-item .tags a {
         grid-template-columns: 1fr;
         gap: 1.2em;
         text-align: left;
+    }
+
+    #footer a {
+        justify-content: flex-start;
     }
 
     #toc {

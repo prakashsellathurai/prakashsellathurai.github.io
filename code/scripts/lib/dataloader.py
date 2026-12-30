@@ -11,12 +11,14 @@ import json
 import logging
 import os
 import pathlib
+import re
 from collections.abc import Sequence
 
 from lib.datatypes import (
     Essay,
     ExperimentTopic,
     FileData,
+    LinkGroup,
     NoteTopic,
     Project,
     Quote,
@@ -29,7 +31,47 @@ _logger = logging.getLogger(__name__)
 
 NOTES_DIR = pathlib.Path("data/non-public/submodules/Grimoire/notes")
 EXPERIMENTS_DIR = pathlib.Path("data/non-public/submodules/Grimoire/experiments")
+BOOKMARKS_FILE = pathlib.Path(
+    "data/non-public/submodules/Grimoire/webpages/links.txt"
+)
 _ALLOWED_EXTS = {".txt", ".py", ".c", ".md", ".ipynb", ".html"}
+_CAMEL_SPLIT_RE = re.compile(r"(?<=[a-z])(?=[A-Z])")
+
+
+def parse_links_file(text: str) -> list[LinkGroup]:
+    """Parse a grouped links text file into heading and URL pairs.
+
+    Lines starting with ``#`` begin a new section heading. CamelCase headings
+    without spaces are split into words. Only ``http://`` and ``https://`` URLs
+    are kept, and empty sections are dropped.
+
+    Args:
+        text: Raw content of a links text file.
+
+    Returns:
+        List of link groups preserving file order.
+    """
+    groups: list[LinkGroup] = []
+    current: LinkGroup | None = None
+
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.startswith("#"):
+            heading = line.lstrip("#").strip()
+            if heading:
+                heading = _CAMEL_SPLIT_RE.sub(" ", heading)
+            current = {"heading": heading or "Links", "links": []}
+            groups.append(current)
+            continue
+        if line.startswith(("http://", "https://")):
+            if current is None:
+                current = {"heading": "Links", "links": []}
+                groups.append(current)
+            current["links"].append(line)
+
+    return [g for g in groups if g["links"]]
 
 
 def read_site_metadata(filepath: str | pathlib.Path) -> SiteMetadata:
@@ -213,6 +255,21 @@ class DataLoader:
             List of quote dictionaries.
         """
         return self.read_json("quotes.json")
+
+    def get_bookmarks(self) -> list[LinkGroup]:
+        """Read grouped links for the bookmarks page from Grimoire.
+
+        Returns:
+            List of link groups parsed from ``webpages/links.txt``.
+        """
+        if not BOOKMARKS_FILE.is_file():
+            return []
+        try:
+            content = BOOKMARKS_FILE.read_text(encoding="utf-8")
+        except OSError as exc:
+            _logger.warning("Skipping unreadable file %s: %s", BOOKMARKS_FILE, exc)
+            return []
+        return parse_links_file(content)
 
     def get_notes(self) -> list[NoteTopic]:
         """Read all notes from the Grimoire submodule.

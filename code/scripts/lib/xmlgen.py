@@ -79,6 +79,7 @@ def generate_sitemap(
     _add_url(urlset, seen, f"{site_url}/notes/", today, "0.8")
     _add_url(urlset, seen, f"{site_url}/experiments/", today, "0.7")
     _add_url(urlset, seen, f"{site_url}/quotes.html", today, "0.7")
+    _add_url(urlset, seen, f"{site_url}/bookmarks.html", today, "0.7")
     _add_url(urlset, seen, f"{site_url}/sitelinks.html", today, "0.6")
     _add_url(urlset, seen, f"{site_url}/leetcode-solutions/", today, "0.6")
     _add_url(urlset, seen, f"{site_url}/static/resume/prakash_s_resume.pdf", today, "0.7")

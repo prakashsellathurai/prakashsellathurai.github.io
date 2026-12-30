@@ -46,15 +46,17 @@ def build_site() -> None:
     projects = data_loader.get_projects()
     leetcode_solutions = data_loader.get_leetcode_solutions()
     quotes = data_loader.get_quotes()
+    bookmarks = data_loader.get_bookmarks()
     notes = data_loader.get_notes()
     experiments = data_loader.get_experiments()
 
     _logger.info(
-        "Found %d essays, %d projects, %d leetcode solutions, %d quotes, %d notes, %d experiment topics",
+        "Found %d essays, %d projects, %d leetcode solutions, %d quotes, %d bookmark groups, %d notes, %d experiment topics",
         len(essays),
         len(projects),
         len(leetcode_solutions),
         len(quotes),
+        len(bookmarks),
         len(notes),
         len(experiments),
     )
@@ -75,6 +77,7 @@ def build_site() -> None:
     page_builder.build_projects(metadata, projects)
     page_builder.build_bookshelf(metadata, books)
     page_builder.build_quotes(metadata, quotes)
+    page_builder.build_bookmarks(metadata, bookmarks)
     page_builder.build_notes_list(metadata, notes)
     for topic in notes:
         page_builder.build_note_topic_index(metadata, topic, notes)

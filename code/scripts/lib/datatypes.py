@@ -69,6 +69,11 @@ class Quote(TypedDict):
     url: NotRequired[str]
 
 
+class LinkGroup(TypedDict):
+    heading: str
+    links: list[str]
+
+
 class LeetcodeSolution(TypedDict):
     href: str
     title: NotRequired[str]

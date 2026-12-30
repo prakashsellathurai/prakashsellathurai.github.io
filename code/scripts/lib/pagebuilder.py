@@ -22,6 +22,7 @@ from lib.datatypes import (
     Essay,
     ExperimentTopic,
     FileData,
+    LinkGroup,
     NoteTopic,
     Project,
     Quote,
@@ -271,6 +272,12 @@ def _build_unified_bookcase(groups: list[dict]) -> str:
     </div>'''
 
 
+def _format_link_label(url: str) -> str:
+    """Return a readable display label derived from a URL."""
+    label = url.removeprefix("https://").removeprefix("http://")
+    return label.rstrip("/") or url
+
+
 def _render_quote_item(q: Quote) -> str:
     """Build the HTML for a single quote item."""
     escaped_quote = escape_html(q.get("quote", ""))
@@ -470,6 +477,7 @@ def _nav_links_html(metadata: SiteMetadata) -> str:
         ("/notes/", "Notes"),
         ("/experiments/", "Experiments"),
         ("/quotes.html", "Quotes"),
+        ("/bookmarks.html", "Bookmarks"),
         ("/about.html", "About"),
         ("/tags/", "Tags"),
         ("/static/resume/prakash_s_resume.pdf", "Resume"),
@@ -1381,6 +1389,48 @@ class PageBuilder:
         html = apply_template(html, {"quotesList": quotes_list_html})
         write_page(OUT_DIR, "quotes.html", html)
 
+    def build_bookmarks(
+        self, metadata: SiteMetadata, link_groups: list[LinkGroup]
+    ) -> None:
+        """Build the bookmarks page.
+
+        Args:
+            metadata: Site-wide metadata.
+            link_groups: Grouped external links parsed from Grimoire.
+        """
+        template = self.data_loader.load_template("bookmarks")
+        site_url = metadata["siteUrl"].rstrip("/")
+
+        sections = []
+        for group in link_groups:
+            items_html = "\n".join(
+                f'  <li><a href="{escape_html(url)}" target="_blank" rel="noopener">{escape_html(_format_link_label(url))}</a></li>'
+                for url in group["links"]
+            )
+            sections.append(
+                f'<section>\n<h2>{escape_html(group["heading"])}</h2>\n<ul>\n{items_html}\n</ul>\n</section>'
+            )
+        bookmarks_content_html = "\n\n".join(sections) if sections else "<p>No bookmarks yet.</p>"
+
+        html = self._build_common(
+            template,
+            metadata,
+            f"Bookmarks - {metadata['title']}",
+            "Links and bookmarks worth revisiting",
+            "/bookmarks.html",
+            extra_schemas=[
+                {
+                    "@type": "CollectionPage",
+                    "name": "Bookmarks",
+                    "description": "Links and bookmarks worth revisiting",
+                    "url": site_url + "/bookmarks.html",
+                }
+            ],
+        )
+
+        html = apply_template(html, {"bookmarksContent": bookmarks_content_html})
+        write_page(OUT_DIR, "bookmarks.html", html)
+
     def build_tags(self, metadata: SiteMetadata, essays: list[Essay]) -> None:
         """Build the tags index and individual tag pages.
 
@@ -1480,6 +1530,7 @@ class PageBuilder:
             ("/notes/", "Notes"),
             ("/experiments/", "Experiments"),
             ("/quotes.html", "Quotes"),
+            ("/bookmarks.html", "Bookmarks"),
             ("/tags/", "Tags"),
             ("/static/resume/prakash_s_resume.pdf", "Resume"),
         ]

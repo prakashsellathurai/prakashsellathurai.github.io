@@ -16,6 +16,7 @@ _PAGE_NAMES = {
     "/notes/": "Notes",
     "/tags/": "Tags",
     "/experiments/": "Experiments",
+    "/bookmarks.html": "Bookmarks",
 }
 
 
